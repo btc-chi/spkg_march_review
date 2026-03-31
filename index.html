@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPKG - Growth Review</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #fafaf8;
+    --fg: #1a1a1a;
+    --dim: #999;
+    --accent: #0055ff;
+    --accent2: #00c853;
+    --warn: #ff3d00;
+    --surface: #f0f0ec;
+    --border: #e0e0dc;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  }
+
+  html { scroll-snap-type: y mandatory; scroll-behavior: smooth; overflow-x: hidden; }
+
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: var(--sans); font-weight: 300;
+    -webkit-font-smoothing: antialiased; line-height: 1.55;
+  }
+
+  #progress {
+    position: fixed; top: 0; left: 0; height: 2px;
+    background: var(--accent);
+    z-index: 100; transition: width 0.15s ease; width: 0;
+  }
+
+  .slide-nav {
+    position: fixed; right: 1.5rem; top: 50%; transform: translateY(-50%);
+    z-index: 90; display: flex; flex-direction: column; gap: 8px;
+  }
+  .slide-nav a {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--border); transition: all 0.3s ease; display: block;
+  }
+  .slide-nav a.active { background: var(--accent); }
+
+  .slide {
+    min-height: 100vh; min-height: 100dvh;
+    scroll-snap-align: start;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 3rem 2.5rem; position: relative; overflow: hidden;
+  }
+
+  .slide-inner {
+    max-width: 680px; width: 100%; margin: 0 auto;
+    opacity: 0; transform: translateY(12px);
+    transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .slide.visible .slide-inner { opacity: 1; transform: translateY(0); }
+
+  .slide-num {
+    position: absolute; bottom: 1.5rem; right: 2rem;
+    font-family: var(--mono); font-size: 0.55rem; color: var(--dim);
+    letter-spacing: 0.08em;
+  }
+
+  /* Typography */
+  .label {
+    font-family: var(--mono); font-size: 0.55rem; font-weight: 500;
+    letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 0.6rem;
+  }
+
+  h1 {
+    font-family: var(--sans); font-size: clamp(2.8rem, 7vw, 4.5rem);
+    font-weight: 700; line-height: 1; letter-spacing: -0.04em;
+    margin-bottom: 0.6rem;
+  }
+
+  h2 {
+    font-family: var(--sans); font-size: clamp(1.3rem, 3vw, 1.8rem);
+    font-weight: 600; line-height: 1.15; letter-spacing: -0.02em;
+    margin-bottom: 0.6rem;
+  }
+
+  .sub { font-size: 0.88rem; color: var(--dim); font-weight: 300; max-width: 460px; }
+
+  /* Agenda */
+  .agenda { list-style: none; margin-top: 1.25rem; counter-reset: agenda; }
+  .agenda li {
+    counter-increment: agenda;
+    display: flex; align-items: baseline; gap: 0.75rem;
+    padding: 0.65rem 0; border-bottom: 1px solid var(--border);
+    font-size: 0.88rem; font-weight: 400;
+  }
+  .agenda li::before {
+    content: counter(agenda);
+    font-family: var(--mono); font-size: 0.6rem;
+    color: var(--accent); min-width: 1rem;
+  }
+  .agenda li:last-child { border-bottom: none; }
+
+  /* Stat row */
+  .stat-row {
+    display: flex; gap: 1.5rem; margin-top: 1.5rem; flex-wrap: wrap;
+  }
+  .stat {
+    flex: 1; min-width: 120px;
+    border-left: 2px solid var(--accent); padding-left: 1rem;
+  }
+  .stat-num {
+    font-size: 2rem; font-weight: 700; line-height: 1;
+    letter-spacing: -0.03em;
+  }
+  .stat-num.green { color: var(--accent2); }
+  .stat-num.blue { color: var(--accent); }
+  .stat-label { font-size: 0.65rem; color: var(--dim); margin-top: 0.2rem; font-family: var(--mono); letter-spacing: 0.05em; }
+
+  /* Key-val */
+  .kv-list { margin-top: 1.25rem; }
+  .kv-item {
+    display: grid; grid-template-columns: 80px 1fr; gap: 1rem;
+    padding: 0.6rem 0; border-bottom: 1px solid var(--border);
+    align-items: baseline;
+  }
+  .kv-item:last-child { border-bottom: none; }
+  .kv-key {
+    font-family: var(--mono); font-size: 0.55rem;
+    letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent);
+  }
+  .kv-val { font-size: 0.85rem; }
+  .kv-val .dim { color: var(--dim); }
+
+  /* Action items */
+  .actions { margin-top: 1.25rem; }
+  .action {
+    display: flex; align-items: baseline; gap: 0.75rem;
+    padding: 0.55rem 0; border-bottom: 1px solid var(--border);
+  }
+  .action:last-child { border-bottom: none; }
+  .action-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); flex-shrink: 0; margin-top: 0.4rem;
+  }
+  .action-dot.green { background: var(--accent2); }
+  .action-dot.orange { background: var(--warn); }
+  .action-text { font-size: 0.85rem; }
+  .action-owner {
+    font-family: var(--mono); font-size: 0.55rem;
+    color: var(--dim); margin-left: 0.3rem;
+  }
+
+  /* Cards grid */
+  .card-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 1rem; margin-top: 1.5rem;
+  }
+  @media (max-width: 560px) { .card-grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 1.25rem;
+  }
+  .card-label {
+    font-family: var(--mono); font-size: 0.5rem;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 0.4rem;
+  }
+  .card-title { font-size: 0.95rem; font-weight: 600; margin-bottom: 0.25rem; }
+  .card-desc { font-size: 0.78rem; color: var(--dim); line-height: 1.5; }
+
+  /* Badge */
+  .badge {
+    display: inline-block; font-family: var(--mono); font-size: 0.55rem;
+    letter-spacing: 0.08em; padding: 0.2rem 0.5rem;
+    border-radius: 3px; margin-right: 0.4rem;
+  }
+  .badge.live { background: #e8f5e9; color: #2e7d32; }
+  .badge.pending { background: #fff3e0; color: #e65100; }
+  .badge.cut { background: #fce4ec; color: #c62828; }
+  .badge.new { background: #e3f2fd; color: #1565c0; }
+
+  /* Divider */
+  .section-break {
+    width: 40px; height: 2px; background: var(--border);
+    margin: 1.5rem 0;
+  }
+
+  /* Title slide */
+  .s-title h1 { font-size: clamp(3.5rem, 9vw, 6rem); }
+  .s-title .meta {
+    font-family: var(--mono); font-size: 0.65rem;
+    color: var(--dim); margin-top: 2rem; letter-spacing: 0.08em;
+  }
+
+  .scroll-hint {
+    position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+    font-family: var(--mono); font-size: 0.5rem; color: var(--dim);
+    letter-spacing: 0.2em; text-transform: uppercase;
+    animation: pulse 2s ease-in-out infinite;
+    z-index: 90; transition: opacity 0.5s ease;
+  }
+  @keyframes pulse { 0%, 100% { opacity: 0.2; } 50% { opacity: 0.6; } }
+</style>
+</head>
+<body>
+
+<div id="progress"></div>
+<nav class="slide-nav" id="slideNav"></nav>
+<div class="scroll-hint">scroll</div>
+
+<!-- 01 TITLE -->
+<section class="slide s-title" id="s0">
+  <div class="slide-inner">
+    <div class="label">Growth Review</div>
+    <h1>Spekter<br>Games</h1>
+    <div class="sub">SPKC + SPKA status, growth channels, monetization, and next steps.</div>
+    <div class="meta">March 2026</div>
+  </div>
+  <div class="slide-num">01 / 09</div>
+</section>
+
+<!-- 02 AGENDA -->
+<section class="slide" id="s1">
+  <div class="slide-inner">
+    <div class="label">Today</div>
+    <h2>Agenda</h2>
+    <ol class="agenda">
+      <li>SPKC game night - +200 activated, run it back for SPKA?</li>
+      <li>cross promos - frog case, xRocket, gamee?, EarnM</li>
+      <li>RAA + magneto</li>
+      <li>monetization update</li>
+      <li>march in review</li>
+      <li>landing page demo + SOC demo</li>
+      <li>next steps</li>
+    </ol>
+  </div>
+  <div class="slide-num">02 / 09</div>
+</section>
+
+<!-- 03 SPKC GAME NIGHT -->
+<section class="slide" id="s2">
+  <div class="slide-inner">
+    <div class="label">SPKC</div>
+    <h2>Game Night</h2>
+    <div class="stat-row">
+      <div class="stat">
+        <div class="stat-num green">+200</div>
+        <div class="stat-label">Activated users (2 game nights)</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num blue">Mix Mob</div>
+        <div class="stat-label">Community partner</div>
+      </div>
+    </div>
+    <div class="section-break"></div>
+    <div class="kv-list">
+      <div class="kv-item">
+        <div class="kv-key">Result</div>
+        <div class="kv-val">Success. They want to run it back - but for SPKA.</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">Feedback</div>
+        <div class="kv-val">Solid players for SPKA. Game was "made for Philippine players."</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">Action</div>
+        <div class="kv-val">Ask Ben if he's down for next Friday. SPKA game night. Similar prize structure. Open beta = more users.</div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">03 / 09</div>
+</section>
+
+<!-- 04 CROSS PROMOS -->
+<section class="slide" id="s3">
+  <div class="slide-inner">
+    <div class="label">SPKA Growth</div>
+    <h2>Cross Promos</h2>
+    <div class="kv-list">
+      <div class="kv-item">
+        <div class="kv-key">Frog Case</div>
+        <div class="kv-val"><span class="badge new">New</span> New tile from Gorilla Case. ~2K users, ~1K activated. $500-1K. <span class="dim">Good deal.</span></div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">xRocket</div>
+        <div class="kv-val"><span class="badge live">Live</span> 800K crypto community. Rolling out.</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">Gamee</div>
+        <div class="kv-val"><span class="badge pending">Pending</span> Where are we? Last heard they hadn't launched.</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">EarnM</div>
+        <div class="kv-val"><span class="badge live">Live</span> Cross promo live. Check performance.</div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">04 / 09</div>
+</section>
+
+<!-- 05 RAA + MAGNETO -->
+<section class="slide" id="s4">
+  <div class="slide-inner">
+    <div class="label">Paid</div>
+    <h2>RAA + Magneto</h2>
+    <div class="kv-list">
+      <div class="kv-item">
+        <div class="kv-key">RAA</div>
+        <div class="kv-val"><span class="badge live">Live</span> $500/day rolling out. Targeting 200-300 activated users/day. Check stats.</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">Magneto</div>
+        <div class="kv-val"><span class="badge cut">Cut</span> Ran through budget, didn't hit target. On back burner if we need volume.</div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">05 / 09</div>
+</section>
+
+<!-- 06 MONETIZATION -->
+<section class="slide" id="s5">
+  <div class="slide-inner">
+    <div class="label">Since March 10 Upgrade</div>
+    <h2>Monetization</h2>
+    <div class="sub">How are the trends holding since the product upgrade?</div>
+    <div class="kv-list">
+      <div class="kv-item">
+        <div class="kv-key">ATP</div>
+        <div class="kv-val">Average time to purchase was down to ~3 days last week. Still trending?</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">ARPDAU</div>
+        <div class="kv-val">Was up last week. Still climbing? <span class="dim">Michael update.</span></div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">Impact</div>
+        <div class="kv-val">RAA's 200-300 daily activated users should start showing in rev. Are we seeing it?</div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">06 / 09</div>
+</section>
+
+<!-- 07 MARCH IN REVIEW -->
+<section class="slide" id="s6">
+  <div class="slide-inner">
+    <div class="label">March Recap</div>
+    <h2>Month in Review</h2>
+    <div class="stat-row">
+      <div class="stat">
+        <div class="stat-num blue">$5.2K</div>
+        <div class="stat-label">Total spend</div>
+      </div>
+      <div class="stat">
+        <div class="stat-num">10K+</div>
+        <div class="stat-label">Activated users</div>
+      </div>
+    </div>
+    <div class="section-break"></div>
+    <div class="kv-list">
+      <div class="kv-item">
+        <div class="kv-key">Magneto</div>
+        <div class="kv-val">~$2K spent. Cut - didn't hit target.</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">RAA</div>
+        <div class="kv-val">~$3K spent. $500/day now live.</div>
+      </div>
+      <div class="kv-item">
+        <div class="kv-key">Game Night</div>
+        <div class="kv-val">~$200 in prizes. +75 users. Running it back.</div>
+      </div>
+    </div>
+    <div class="section-break"></div>
+    <div class="sub">Monetization trending up. ATP down to 3 days. ARPDAU climbing. April projection: double the activated users with increased RAA spend + cross promos coming online.</div>
+  </div>
+  <div class="slide-num">07 / 09</div>
+</section>
+
+<!-- 08 DEMOS -->
+<section class="slide" id="s7">
+  <div class="slide-inner">
+    <div class="label">Demos</div>
+    <h2>Landing Page + SOC</h2>
+    <div class="sub">These are the levers that compound on top of the paid + cross promo numbers above.</div>
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-label">Landing Page</div>
+        <div class="card-title">Conversion hub</div>
+        <div class="card-desc">One URL for SPKA + SPKC. Telegram and Line buttons live. Apple and Play Store grayed out. Train our Facebook pixel on who clicks what. Retarget by platform.</div>
+      </div>
+      <div class="card">
+        <div class="card-label">SOC Demo</div>
+        <div class="card-title">Organic content</div>
+        <div class="card-desc">UGC reaction + hook + game demo. "I can't believe I've been on Telegram for 2 years and just found this out." Short-form, scroll-stopping, native.</div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">08 / 09</div>
+</section>
+
+<!-- 09 NEXT STEPS -->
+<section class="slide" id="s8">
+  <div class="slide-inner">
+    <div class="label">Action Items</div>
+    <h2>Next Steps</h2>
+    <div class="actions">
+      <div class="action">
+        <div class="action-dot green"></div>
+        <div class="action-text">SPKA game night next Friday <span class="action-owner">Bryan + Ben</span></div>
+      </div>
+      <div class="action">
+        <div class="action-dot"></div>
+        <div class="action-text">Frog Case cross promo activate next week <span class="action-owner">Team</span></div>
+      </div>
+      <div class="action">
+        <div class="action-dot"></div>
+        <div class="action-text">RAA stat check midweek <span class="action-owner">Bryan</span></div>
+      </div>
+      <div class="action">
+        <div class="action-dot"></div>
+        <div class="action-text">Landing page + SOC demo build <span class="action-owner">Bryan</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="slide-num">09 / 09</div>
+</section>
+
+<script>
+  const slides = document.querySelectorAll('.slide');
+  const nav = document.getElementById('slideNav');
+  slides.forEach((s, i) => {
+    const a = document.createElement('a');
+    a.href = '#s' + i;
+    a.dataset.index = i;
+    nav.appendChild(a);
+  });
+  const dots = nav.querySelectorAll('a');
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        const i = Array.from(slides).indexOf(e.target);
+        dots.forEach(d => d.classList.remove('active'));
+        if (dots[i]) dots[i].classList.add('active');
+      }
+    });
+  }, { threshold: 0.35 });
+  slides.forEach(s => obs.observe(s));
+  window.addEventListener('scroll', () => {
+    const h = document.documentElement;
+    document.getElementById('progress').style.width =
+      (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100 + '%';
+  });
+  window.addEventListener('scroll', () => {
+    const hint = document.querySelector('.scroll-hint');
+    if (hint) hint.style.opacity = '0';
+  }, { once: true });
+</script>
+</body>
+</html>
